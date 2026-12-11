@@ -40,7 +40,7 @@
 | `aria2c` | **tak** | Archive.org, linki, torrenty |
 | `yt-dlp` | opcjonalnie | wideo i MP3 |
 | `ffmpeg` | opcjonalnie | scalanie strumieni i konwersja audio |
-| `gogdl` | opcjonalnie | GOG (jest w Heroic, wykrywany automatycznie) |
+| `gogdl` | opcjonalnie | GOG (doinstalowany automatycznie do `~/.local/bin`) |
 | `steamcmd` | opcjonalnie | Steam |
 | `legendary` | opcjonalnie | Epic Games |
 | `nile` | opcjonalnie | Amazon Games |
@@ -54,6 +54,16 @@ sudo apt update
 sudo apt install bash python3 tmux aria2 ffmpeg libnotify-bin util-linux
 ```
 
+### Automatyczna instalacja zależności
+
+UDM nie wymaga ręcznego przygotowywania narzędzi — gdy czegoś brakuje, pyta w terminalu i po zgodzie instaluje:
+
+- pakiety systemowe (`tmux`, `aria2c`, `ffmpeg`, `steamcmd`, ...) przez `apt`, `dnf`, `pacman`, `zypper` lub `apk` (potrzebne jest `sudo`),
+- `yt-dlp`, `legendary`, `nile` przez `pipx`,
+- `gogdl` jako binarkę z GitHuba do `~/.local/bin`.
+
+`./UDM.sh doctor` pokazuje braki i również proponuje instalację. Jeśli narzędzie już istnieje (np. `gogdl` i logowanie z Heroic), UDM je wykorzysta.
+
 Narzędzia dodatkowe (zalecany `pipx`):
 
 ```bash
@@ -64,11 +74,7 @@ pipx install legendary-gl
 pipx install nile
 ```
 
-**GOG:** `gogdl` jest częścią Heroic — UDM wykrywa go automatycznie (Flatpak i instalacja natywna), razem z plikiem logowania. Osobna instalacja (wymaga `gcc` i `python3-dev`):
-
-```bash
-pipx install "git+https://github.com/Heroic-Games-Launcher/heroic-gogdl.git"
-```
+**GOG:** `gogdl` jest pobierany automatycznie (binarka z GitHuba do `~/.local/bin`), a logowanie odbywa się w terminalu. Jeśli masz Heroic, UDM użyje jego `gogdl` i logowania.
 
 Steam:
 
@@ -82,7 +88,7 @@ sudo apt install steamcmd
 
 | Serwis | Komenda |
 |---|---|
-| GOG | zaloguj się w Heroic (GOG) — UDM użyje tego logowania; alternatywnie `gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <KOD>` |
+| GOG | UDM poprowadzi logowanie w terminalu (albo użyje logowania z Heroic) |
 | Epic Games | `legendary auth` |
 | Amazon Games | `nile auth --login` |
 | Steam | login podajesz przy pierwszym pobieraniu (można zapisać w configu) |
@@ -218,7 +224,7 @@ W menu wystarczy `j`. Wybór zapisuje się w konfiguracji.
 | `aria2c` | **yes** | Archive.org, links, torrents |
 | `yt-dlp` | optional | video and MP3 |
 | `ffmpeg` | optional | stream merging and audio conversion |
-| `gogdl` | optional | GOG (bundled with Heroic, detected automatically) |
+| `gogdl` | optional | GOG (installed automatically into `~/.local/bin`) |
 | `steamcmd` | optional | Steam |
 | `legendary` | optional | Epic Games |
 | `nile` | optional | Amazon Games |
@@ -232,6 +238,16 @@ sudo apt update
 sudo apt install bash python3 tmux aria2 ffmpeg libnotify-bin util-linux
 ```
 
+### Automatic dependency installation
+
+UDM does not require manual tool setup — when something is missing it asks in the terminal and installs it after confirmation:
+
+- system packages (`tmux`, `aria2c`, `ffmpeg`, `steamcmd`, ...) via `apt`, `dnf`, `pacman`, `zypper` or `apk` (requires `sudo`),
+- `yt-dlp`, `legendary`, `nile` via `pipx`,
+- `gogdl` as a GitHub binary into `~/.local/bin`.
+
+`./UDM.sh doctor` lists what is missing and also offers installation. If a tool already exists (e.g. `gogdl` and the login from Heroic), UDM will use it.
+
 Extra tools (recommended `pipx`):
 
 ```bash
@@ -242,11 +258,7 @@ pipx install legendary-gl
 pipx install nile
 ```
 
-**GOG:** `gogdl` ships with Heroic — UDM detects it automatically (Flatpak and native installs), along with the login file. Standalone install (needs `gcc` and `python3-dev`):
-
-```bash
-pipx install "git+https://github.com/Heroic-Games-Launcher/heroic-gogdl.git"
-```
+**GOG:** `gogdl` is downloaded automatically (a GitHub binary into `~/.local/bin`), and login happens in the terminal. If you have Heroic, UDM will use its `gogdl` and login.
 
 Steam:
 
@@ -260,7 +272,7 @@ sudo apt install steamcmd
 
 | Service | Command |
 |---|---|
-| GOG | sign in through Heroic (GOG) — UDM will use that login; alternatively `gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <CODE>` |
+| GOG | UDM walks you through the login in the terminal (or uses the Heroic login) |
 | Epic Games | `legendary auth` |
 | Amazon Games | `nile auth --login` |
 | Steam | you are asked at the first download (can be saved in config) |

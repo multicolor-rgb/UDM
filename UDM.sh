@@ -12,6 +12,13 @@ set -o pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 NAZWA="$(basename "$SELF")"
 
+# gogdl (pobierany) i narzędzia z pipx lądują w ~/.local/bin
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) PATH="$HOME/.local/bin:$PATH" ;;
+esac
+export PATH
+
 # --- KOLORY ---
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -96,8 +103,25 @@ archive.id@@Podaj identyfikator elementu z Archive.org!
 archive.fetch@@Pobieram metadane z Archive.org dla: {0}...
 archive.none@@Nie znaleziono pasujących plików dla '{0}'.
 archive.found@@Znaleziono plików: {0} (~{1}). Pobieram do: {2}
-gog.notool@@Brak narzędzia gogdl! Zainstaluj Heroic (ma gogdl w środku) lub gogdl z GitHuba.
-gog.noauth@@Brak logowania GOG. Zaloguj się w Heroic (GOG) albo przez: gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <KOD>
+gog.notool@@Brak narzędzia gogdl!
+gog.noauth@@Brak logowania GOG.
+gog.install@@Pobieram gogdl z GitHuba...
+gog.install_fail@@Nie udało się pobrać gogdl. Sprawdź połączenie z internetem.
+gog.auth_ask@@Brak logowania GOG. Zalogować się teraz w terminalu? [t/N]: 
+gog.auth_intro@@Otwórz w przeglądarce poniższy adres, zaloguj się i wklej kod z adresu po przekierowaniu (parametr code=...):
+gog.auth_prompt@@Kod lub cały adres z code=...: 
+gog.auth_wait@@Loguję do GOG...
+gog.auth_ok@@Zalogowano do GOG. Plik logowania: {0}
+gog.auth_fail@@Logowanie nie powiodło się (nieprawidłowy lub wygasły kod).
+gog.auth_empty@@Nie podano kodu logowania.
+dep.ask@@Brak narzędzia {0}. Doinstalować teraz? [t/N]: 
+dep.installing@@Instaluję: {0}...
+dep.failed@@Nie udało się zainstalować: {0}
+dep.noroot@@Brak sudo/pkexec — nie mogę doinstalować automatycznie.
+dep.nopm@@Nie rozpoznano menedżera pakietów — zainstaluj ręcznie: {0}
+dep.nopkg@@Nie znam automatycznej instalacji dla: {0} — zainstaluj ręcznie.
+dep.skipped@@Pominięto instalację: {0} — funkcja niedostępna.
+dep.installed@@Zainstalowano: {0}
 gog.query@@Wpisz fragment tytułu gry GOG (lub Enter dla pełnej listy): 
 gog.os@@System [windows / linux] (Enter = windows): 
 gog.lang@@Język [pl / en] (Enter = pl): 
@@ -257,8 +281,25 @@ archive.id@@Provide an Archive.org item identifier!
 archive.fetch@@Fetching Archive.org metadata for: {0}...
 archive.none@@No matching files found for '{0}'.
 archive.found@@Files found: {0} (~{1}). Downloading to: {2}
-gog.notool@@gogdl is missing! Install Heroic (it bundles gogdl) or gogdl from GitHub.
-gog.noauth@@No GOG login found. Sign in through Heroic (GOG) or run: gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <CODE>
+gog.notool@@gogdl is missing!
+gog.noauth@@No GOG login found.
+gog.install@@Downloading gogdl from GitHub...
+gog.install_fail@@Could not download gogdl. Check your internet connection.
+gog.auth_ask@@No GOG login found. Sign in now in the terminal? [y/N]: 
+gog.auth_intro@@Open the address below in a browser, sign in, then paste the code from the redirect URL (the code=... parameter):
+gog.auth_prompt@@Code or full URL containing code=...: 
+gog.auth_wait@@Signing in to GOG...
+gog.auth_ok@@Logged in to GOG. Login file: {0}
+gog.auth_fail@@Login failed (invalid or expired code).
+gog.auth_empty@@No login code provided.
+dep.ask@@{0} is missing. Install it now? [y/N]: 
+dep.installing@@Installing: {0}...
+dep.failed@@Failed to install: {0}
+dep.noroot@@No sudo/pkexec — cannot install automatically.
+dep.nopm@@No supported package manager found — install manually: {0}
+dep.nopkg@@No automatic install known for: {0} — install it manually.
+dep.skipped@@Installation skipped: {0} — feature unavailable.
+dep.installed@@Installed: {0}
 gog.query@@Type part of the GOG game title (or Enter for the full list): 
 gog.os@@OS [windows / linux] (Enter = windows): 
 gog.lang@@Language [pl / en] (Enter = pl): 
@@ -669,7 +710,7 @@ pakiet_dla() {
         yt-dlp) echo yt-dlp ;;
         notify-send) echo libnotify-bin ;;
         flock) echo util-linux ;;
-        gogdl) echo "Heroic (zawiera gogdl) lub gogdl z GitHuba" ;;
+        gogdl) echo "gogdl (pobierany automatycznie)" ;;
         steamcmd) echo "steamcmd (repo Valve)" ;;
         legendary) echo "pipx install legendary-gl" ;;
         nile) echo "pipx install nile" ;;
@@ -698,6 +739,7 @@ znajdz_gogdl() {
         fi
     fi
     local kandydaci=(
+        "$HOME/.local/bin/gogdl"
         "$HOME/.local/share/flatpak/app/com.heroicgameslauncher.hgl/current/active/$wzgledny"
         "/var/lib/flatpak/app/com.heroicgameslauncher.hgl/current/active/$wzgledny"
         "/opt/Heroic/resources/app.asar.unpacked/build/bin/x64/linux/gogdl"
@@ -730,16 +772,259 @@ znajdz_gog_auth() {
     return 1
 }
 
+# ==============================================================================
+# AUTOMATYCZNA INSTALACJA BRAKUJĄCYCH NARZĘDZI
+# ==============================================================================
+GOG_AUTH_URL="https://auth.gog.com/auth?client_id=46899977096215655&redirect_uri=https%3A%2F%2Fembed.gog.com%2Fon_login_success%3Forigin%3Dclient&response_type=code&layout=galaxy"
+
+pytaj_instalacje() {
+    local nazwa="$1" odp
+    [ -t 0 ] || return 1
+    [ "${UDM_BG:-0}" == "1" ] && return 1
+    read -rp "$(t dep.ask "$nazwa")" odp
+    [[ "$odp" =~ ^[tTyY]$ ]]
+}
+
+jak_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    elif command -v pkexec >/dev/null 2>&1; then
+        pkexec "$@"
+    else
+        echo -e "${RED}[$(t msg.error)] $(t dep.noroot)${NC}" >&2
+        return 1
+    fi
+}
+
+menadzer_pakietow() {
+    local pm
+    for pm in apt-get dnf pacman zypper apk; do
+        if command -v "$pm" >/dev/null 2>&1; then
+            printf '%s\n' "$pm"
+            return 0
+        fi
+    done
+    return 1
+}
+
+pakiety_systemowe() {
+    local pm="$1" narzedzie="$2"
+    case "$pm:$narzedzie" in
+        *:aria2c) echo aria2 ;;
+        *:ffmpeg) echo ffmpeg ;;
+        *:tmux) echo tmux ;;
+        *:flock) echo util-linux ;;
+        *:curl) echo curl ;;
+        *:python3) echo python3 ;;
+        *:pipx)
+            case "$pm" in
+                apt-get) echo pipx ;;
+                dnf) echo pipx ;;
+                pacman) echo python-pipx ;;
+                zypper) echo python3-pipx ;;
+                apk) echo py3-pipx ;;
+            esac
+            ;;
+        *:notify-send)
+            case "$pm" in
+                apt-get) echo libnotify-bin ;;
+                zypper) echo libnotify-tools ;;
+                *) echo libnotify ;;
+            esac
+            ;;
+        apt-get:steamcmd|dnf:steamcmd) echo steamcmd ;;
+        *) echo "" ;;
+    esac
+}
+
+zainstaluj_systemowe() {
+    local narzedzie="$1" pm pakiety
+    if ! pm=$(menadzer_pakietow); then
+        echo -e "${RED}[$(t msg.error)] $(t dep.nopm "$narzedzie")${NC}" >&2
+        return 1
+    fi
+    pakiety=$(pakiety_systemowe "$pm" "$narzedzie")
+    if [ -z "$pakiety" ]; then
+        echo -e "${YELLOW}$(t dep.nopkg "$narzedzie")${NC}" >&2
+        return 1
+    fi
+    echo -e "${CYAN}$(t dep.installing "$narzedzie")${NC}" >&2
+    case "$pm" in
+        apt-get)
+            if [ "$narzedzie" == "steamcmd" ] && ! apt-cache show steamcmd >/dev/null 2>&1; then
+                if command -v add-apt-repository >/dev/null 2>&1; then
+                    jak_root add-apt-repository -y multiverse && jak_root apt-get update
+                fi
+            fi
+            jak_root apt-get install -y $pakiety
+            ;;
+        dnf) jak_root dnf install -y $pakiety ;;
+        pacman) jak_root pacman -Sy --needed --noconfirm $pakiety ;;
+        zypper) jak_root zypper --non-interactive install $pakiety ;;
+        apk) jak_root apk add $pakiety ;;
+        *) return 1 ;;
+    esac
+}
+
+zainstaluj_pipx() {
+    local pakiet="$1" binarka="$2"
+    command -v "$binarka" >/dev/null 2>&1 && return 0
+    if ! command -v pipx >/dev/null 2>&1; then
+        zainstaluj_systemowe pipx || return 1
+    fi
+    command -v pipx >/dev/null 2>&1 || return 1
+    echo -e "${CYAN}$(t dep.installing "$binarka")${NC}" >&2
+    pipx install "$pakiet" || return 1
+    export PATH="$HOME/.local/bin:$PATH"
+    command -v "$binarka" >/dev/null 2>&1
+}
+
+zainstaluj_gogdl() {
+    local arch url dest
+    case "$(uname -m)" in
+        x86_64|amd64) arch="x86_64" ;;
+        aarch64|arm64) arch="arm64" ;;
+        *)
+            echo -e "${YELLOW}$(t dep.nopkg "gogdl (arch $(uname -m))")${NC}" >&2
+            return 1
+            ;;
+    esac
+    dest="$HOME/.local/bin/gogdl"
+    mkdir -p "$HOME/.local/bin" || return 1
+    url="https://github.com/Heroic-Games-Launcher/heroic-gogdl/releases/latest/download/gogdl_linux_${arch}"
+    echo -e "${CYAN}$(t gog.install)${NC}" >&2
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL --retry 2 -o "$dest.tmp" "$url" >&2 || { rm -f "$dest.tmp"; return 1; }
+    elif command -v wget >/dev/null 2>&1; then
+        wget -O "$dest.tmp" "$url" >&2 || { rm -f "$dest.tmp"; return 1; }
+    else
+        zainstaluj_systemowe curl || return 1
+        curl -fL --retry 2 -o "$dest.tmp" "$url" >&2 || { rm -f "$dest.tmp"; return 1; }
+    fi
+    chmod +x "$dest.tmp" && mv -f "$dest.tmp" "$dest" || { rm -f "$dest.tmp"; return 1; }
+    export PATH="$HOME/.local/bin:$PATH"
+    echo -e "${GREEN}$(t dep.installed "$dest")${NC}" >&2
+}
+
+zainstaluj_narzedzie() {
+    local narzedzie="$1"
+    case "$narzedzie" in
+        gogdl) zainstaluj_gogdl ;;
+        yt-dlp) zainstaluj_pipx yt-dlp yt-dlp ;;
+        legendary) zainstaluj_pipx legendary-gl legendary ;;
+        nile) zainstaluj_pipx nile nile ;;
+        steamcmd|aria2c|tmux|ffmpeg|flock|notify-send|curl|python3|pipx)
+            zainstaluj_systemowe "$narzedzie" ;;
+        *) return 1 ;;
+    esac
+}
+
+zapewnij_narzedzie() {
+    local narzedzie="$1"
+    command -v "$narzedzie" >/dev/null 2>&1 && return 0
+    if ! pytaj_instalacje "$narzedzie"; then
+        echo -e "${YELLOW}$(t dep.skipped "$narzedzie")${NC}" >&2
+        return 1
+    fi
+    zainstaluj_narzedzie "$narzedzie" || {
+        echo -e "${RED}[$(t msg.error)] $(t dep.failed "$narzedzie")${NC}" >&2
+        return 1
+    }
+    command -v "$narzedzie" >/dev/null 2>&1
+}
+
+zapewnij_gogdl() {
+    local sciezka
+    if sciezka=$(znajdz_gogdl); then
+        printf '%s\n' "$sciezka"
+        return 0
+    fi
+    if ! pytaj_instalacje "gogdl"; then
+        echo -e "${YELLOW}$(t dep.skipped "gogdl")${NC}" >&2
+        return 1
+    fi
+    zainstaluj_gogdl || {
+        echo -e "${RED}[$(t msg.error)] $(t gog.install_fail)${NC}" >&2
+        return 1
+    }
+    znajdz_gogdl
+}
+
+zaloguj_gog() {
+    local gogdl sciezka kod wynik
+    if ! gogdl=$(znajdz_gogdl); then
+        echo -e "${RED}[$(t msg.error)] $(t gog.notool)${NC}" >&2
+        return 1
+    fi
+    mkdir -p "$CONFIG_DIR"
+    sciezka="$CONFIG_DIR/gog_auth.json"
+    echo -e "${CYAN}$(t gog.auth_intro)${NC}" >&2
+    echo -e "${BOLD}$GOG_AUTH_URL${NC}" >&2
+    read -rp "$(t gog.auth_prompt)" kod
+    kod=$(python3 - "$kod" << 'GOG_AUTH_PY'
+import sys, urllib.parse
+value = sys.argv[1].strip()
+if "code=" in value:
+    value = value.split("code=", 1)[1].split("&", 1)[0]
+print(urllib.parse.unquote(value))
+GOG_AUTH_PY
+)
+    if [ -z "$kod" ]; then
+        echo -e "${RED}[$(t msg.error)] $(t gog.auth_empty)${NC}" >&2
+        return 1
+    fi
+    echo -e "${CYAN}$(t gog.auth_wait)${NC}" >&2
+    wynik=$("$gogdl" --auth-config-path "$sciezka" auth --code "$kod" 2>&1)
+    if printf '%s' "$wynik" | grep -q '"access_token"'; then
+        echo -e "${GREEN}$(t gog.auth_ok "$sciezka")${NC}" >&2
+        return 0
+    fi
+    echo -e "${RED}[$(t msg.error)] $(t gog.auth_fail)${NC}" >&2
+    return 1
+}
+
+zapewnij_gog_auth() {
+    local sciezka
+    if sciezka=$(znajdz_gog_auth); then
+        printf '%s\n' "$sciezka"
+        return 0
+    fi
+    echo -e "${YELLOW}$(t gog.noauth)${NC}" >&2
+    [ -t 0 ] || return 1
+    [ "${UDM_BG:-0}" == "1" ] && return 1
+    local odp
+    read -rp "$(t gog.auth_ask)" odp
+    [[ "$odp" =~ ^[tTyY]$ ]] || return 1
+    zaloguj_gog || return 1
+    znajdz_gog_auth
+}
+
+zapewnij_dla_zadania() {
+    case "$1" in
+        archive|aria|link) zapewnij_narzedzie aria2c ;;
+        gog) zapewnij_gogdl >/dev/null && zapewnij_gog_auth >/dev/null ;;
+        steam) zapewnij_narzedzie steamcmd ;;
+        epic) zapewnij_narzedzie legendary ;;
+        amazon|prime) zapewnij_narzedzie nile ;;
+        yt|cda|media) zapewnij_narzedzie yt-dlp && zapewnij_narzedzie ffmpeg ;;
+        *) return 0 ;;
+    esac
+}
+
 sprawdz_zaleznosci() {
     echo -e "${CYAN}$(t doctor.title)${NC}"
     echo ""
     local narzedzie pakiet brak=0 gogdl_sciezka="" gog_auth_sciezka=""
+    local -a brakujace=()
     for narzedzie in python3 tmux aria2c yt-dlp ffmpeg gogdl steamcmd legendary nile notify-send flock; do
         if [ "$narzedzie" == "gogdl" ]; then
             if gogdl_sciezka=$(znajdz_gogdl); then
                 printf "  ${GREEN}[OK]${NC}   %-12s %s\n" "gogdl" "$gogdl_sciezka"
             else
                 printf "  ${YELLOW}[--]${NC}   %-12s %s %s\n" "gogdl" "$(t doctor.optional)" "$(pakiet_dla gogdl)"
+                brakujace+=("gogdl")
             fi
             continue
         fi
@@ -756,6 +1041,7 @@ sprawdz_zaleznosci() {
                     printf "  ${YELLOW}[--]${NC}   %-12s %s %s\n" "$narzedzie" "$(t doctor.optional)" "$pakiet"
                     ;;
             esac
+            brakujace+=("$narzedzie")
         fi
     done
     if [ -n "$gogdl_sciezka" ]; then
@@ -780,20 +1066,39 @@ sprawdz_zaleznosci() {
     else
         echo -e "${YELLOW}$(t doctor.install)${NC}"
     fi
+    if [ "${#brakujace[@]}" -gt 0 ] && [ -t 0 ] && [ "${UDM_BG:-0}" != "1" ]; then
+        echo ""
+        local odp
+        for narzedzie in "${brakujace[@]}"; do
+            if pytaj_instalacje "$narzedzie"; then
+                zainstaluj_narzedzie "$narzedzie" || \
+                    echo -e "${RED}[$(t msg.error)] $(t dep.failed "$narzedzie")${NC}"
+            fi
+        done
+        if znajdz_gogdl >/dev/null 2>&1 && ! znajdz_gog_auth >/dev/null 2>&1; then
+            read -rp "$(t gog.auth_ask)" odp
+            if [[ "$odp" =~ ^[tTyY]$ ]]; then
+                zaloguj_gog || true
+            fi
+        fi
+    fi
     return "$brak"
 }
 
 uruchom_w_tle() {
     if ! command -v tmux >/dev/null 2>&1; then
-        echo -e "${RED}[$(t msg.error)] $(t bg.no_tmux)${NC}"
-        return 1
+        if ! zapewnij_narzedzie tmux; then
+            echo -e "${RED}[$(t msg.error)] $(t bg.no_tmux)${NC}"
+            return 1
+        fi
     fi
+    zapewnij_dla_zadania "$1" || return 1
     sprawdz_dysk
     mkdir -p "$DIR_LOGS"
     local SESJA="dl_${1:-zadanie}_$(date +%H%M%S)_$$"
     local LOG="$DIR_LOGS/$SESJA.log"
     local CMD_STR LOG_CMD
-    CMD_STR=$(printf '%q ' "$SELF" "$@")
+    CMD_STR="UDM_BG=1 $(printf '%q ' "$SELF" "$@")"
     LOG_CMD=$(printf 'cat >> %q' "$LOG")
     tmux new-session -d -s "$SESJA" "$CMD_STR; echo ''; echo '$(t bg.finished)'; read -r _"
     tmux pipe-pane -o -t "$SESJA" "$LOG_CMD" 2>/dev/null || true
@@ -900,6 +1205,7 @@ wykonaj_archive() {
         echo -e "${RED}[$(t msg.error)] $(t archive.id)${NC}"
         return 1
     fi
+    zapewnij_narzedzie aria2c || return 1
     sprawdz_dysk
     local DEST="$DIR_ARCHIVE/$ID"
     mkdir -p "$DEST"
@@ -978,12 +1284,12 @@ ARCH_PY
 # 2. GOG.COM (gogdl)
 # ==============================================================================
 wybierz_i_pobierz_gog() {
-    if ! znajdz_gogdl >/dev/null; then
+    if ! zapewnij_gogdl >/dev/null; then
         echo -e "${RED}[$(t msg.error)] $(t gog.notool)${NC}"
         return 1
     fi
     local GOG_AUTH
-    if ! GOG_AUTH=$(znajdz_gog_auth); then
+    if ! GOG_AUTH=$(zapewnij_gog_auth); then
         echo -e "${RED}[$(t msg.error)] $(t gog.noauth)${NC}"
         return 1
     fi
@@ -1159,11 +1465,11 @@ wykonaj_gog() {
         return 1
     fi
     local GOGDL_BIN GOG_AUTH
-    if ! GOGDL_BIN=$(znajdz_gogdl); then
+    if ! GOGDL_BIN=$(zapewnij_gogdl); then
         echo -e "${RED}[$(t msg.error)] $(t gog.notool)${NC}"
         return 1
     fi
-    if ! GOG_AUTH=$(znajdz_gog_auth); then
+    if ! GOG_AUTH=$(zapewnij_gog_auth); then
         echo -e "${RED}[$(t msg.error)] $(t gog.noauth)${NC}"
         return 1
     fi
@@ -1189,10 +1495,7 @@ wykonaj_gog() {
 # 3. STEAM (steamcmd)
 # ==============================================================================
 wybierz_i_pobierz_steam() {
-    if ! command -v steamcmd >/dev/null 2>&1; then
-        echo -e "${RED}[$(t msg.error)] $(t steam.notool)${NC}"
-        return 1
-    fi
+    zapewnij_narzedzie steamcmd || return 1
     read -rp "$(t steam.query)" S_QUERY
     local SELECTED_ID
     SELECTED_ID=$(python3 - "$S_QUERY" "$DIR_STEAM" << 'STEAM_SEL_PY'
@@ -1303,6 +1606,7 @@ wykonaj_steam() {
         echo -e "${RED}[$(t msg.error)] $(t steam.id)${NC}"
         return 1
     fi
+    zapewnij_narzedzie steamcmd || return 1
     sprawdz_dysk
     sprawdz_miejsce || return 1
     mkdir -p "$DIR_STEAM"
@@ -1330,10 +1634,7 @@ wykonaj_steam() {
 # 4. EPIC GAMES STORE (legendary)
 # ==============================================================================
 wybierz_i_pobierz_epic() {
-    if ! command -v legendary >/dev/null 2>&1; then
-        echo -e "${RED}[$(t msg.error)] $(t epic.notool)${NC}"
-        return 1
-    fi
+    zapewnij_narzedzie legendary || return 1
     echo -e "${YELLOW}$(t epic.fetch)${NC}"
     read -rp "$(t epic.query)" E_QUERY
     local SELECTED_ID
@@ -1423,6 +1724,7 @@ wykonaj_epic() {
         echo -e "${RED}[$(t msg.error)] $(t epic.id)${NC}"
         return 1
     fi
+    zapewnij_narzedzie legendary || return 1
     sprawdz_dysk
     sprawdz_miejsce || return 1
     mkdir -p "$DIR_EPIC"
@@ -1441,10 +1743,7 @@ wykonaj_epic() {
 # 5. AMAZON GAMES (nile)
 # ==============================================================================
 wybierz_i_pobierz_amazon() {
-    if ! command -v nile >/dev/null 2>&1; then
-        echo -e "${RED}[$(t msg.error)] $(t amazon.notool)${NC}"
-        return 1
-    fi
+    zapewnij_narzedzie nile || return 1
     echo -e "${YELLOW}$(t amazon.sync)${NC}"
     nile library sync >/dev/null 2>&1 || true
 
@@ -1521,6 +1820,7 @@ wykonaj_amazon() {
         echo -e "${RED}[$(t msg.error)] $(t amazon.id)${NC}"
         return 1
     fi
+    zapewnij_narzedzie nile || return 1
     sprawdz_dysk
     sprawdz_miejsce || return 1
     mkdir -p "$DIR_AMAZON"
@@ -1544,6 +1844,7 @@ wykonaj_aria() {
         echo -e "${RED}[$(t msg.error)] $(t aria.id)${NC}"
         return 1
     fi
+    zapewnij_narzedzie aria2c || return 1
     sprawdz_dysk
     sprawdz_miejsce || return 1
     mkdir -p "$DIR_ARIA"
@@ -1575,6 +1876,8 @@ wykonaj_media() {
         echo -e "${RED}[$(t msg.error)] $(t media.url)${NC}"
         return 1
     fi
+    zapewnij_narzedzie yt-dlp || return 1
+    zapewnij_narzedzie ffmpeg || return 1
     sprawdz_dysk
     sprawdz_miejsce || return 1
     local WYNIK
