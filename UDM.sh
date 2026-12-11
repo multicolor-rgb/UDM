@@ -37,6 +37,8 @@ DOMYSLNIE_BG="${DOMYSLNIE_BG:-n}"
 YT_QUALITY="${YT_QUALITY:-best}"
 ARIA_CONN="${ARIA_CONN:-16}"
 STEAM_USER="${STEAM_USER:-}"
+GOGDL_BIN="${GOGDL_BIN:-}"
+GOG_AUTH_FILE="${GOG_AUTH_FILE:-}"
 
 # --- JĘZYK INTERFEJSU / UI LANGUAGE ---
 JEZYK="${JEZYK:-pl}"
@@ -69,6 +71,8 @@ doctor.free@@Wolne miejsce: {0} z {1}
 doctor.nodir@@Katalog docelowy {0} jeszcze nie istnieje.
 doctor.ok@@Wszystkie wymagane narzędzia są dostępne.
 doctor.install@@Zainstaluj brakujące narzędzia wymagane powyżej.
+doctor.gog_login@@zalogowano: {0}
+doctor.gog_noauth@@Brak logowania GOG (zaloguj się w Heroic lub przez gogdl auth)
 bg.no_tmux@@Brak narzędzia tmux! Zainstaluj: sudo apt install tmux
 bg.started@@Uruchomiono w tle w sesji tmux: {0}
 bg.preview@@Podgląd na żywo: {0} (odłączenie: Ctrl+B, potem D)
@@ -92,17 +96,13 @@ archive.id@@Podaj identyfikator elementu z Archive.org!
 archive.fetch@@Pobieram metadane z Archive.org dla: {0}...
 archive.none@@Nie znaleziono pasujących plików dla '{0}'.
 archive.found@@Znaleziono plików: {0} (~{1}). Pobieram do: {2}
-gog.notool@@Brak narzędzia gogdl!
+gog.notool@@Brak narzędzia gogdl! Zainstaluj Heroic (ma gogdl w środku) lub gogdl z GitHuba.
+gog.noauth@@Brak logowania GOG. Zaloguj się w Heroic (GOG) albo przez: gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <KOD>
 gog.query@@Wpisz fragment tytułu gry GOG (lub Enter dla pełnej listy): 
-gog.mode@@Co pobrać dla gry ID {0}?
-gog.mode1@@  1) Instalator offline (setup_*.exe / .sh) [domyślne]
-gog.mode2@@  2) Rozpakowane pliki gry (gotowy folder)
-gog.choice@@Wybór [1-2]: 
 gog.os@@System [windows / linux] (Enter = windows): 
 gog.lang@@Język [pl / en] (Enter = pl): 
 gog.id@@Podaj GOG ID gry!
-gog.files@@GOG: Pobieram rozpakowane pliki gry ({0} | {1} | {2}) -> {3}
-gog.installer@@GOG: Pobieram instalator offline ({0} | {1} | {2}) -> {3}
+gog.files@@GOG: Pobieram pliki gry ({0} | {1} | {2}) -> {3}
 steam.notool@@Brak narzędzia steamcmd!
 steam.query@@Wpisz fragment tytułu gry Steam (lub Enter dla zapisanych w cache): 
 steam.id@@Podaj Steam AppID!
@@ -162,7 +162,7 @@ menu.title@@=== UNIWERSALNY MENEDŻER POBIERANIA (dysk: {0}) ===
 menu.1@@Archive.org
 menu.1d@@(-> gry-archive)
 menu.2@@GOG.com
-menu.2d@@(-> gry-gog + wyszukiwarka + instalka/pliki)
+menu.2d@@(-> gry-gog + wyszukiwarka + pliki gry)
 menu.3@@Steam
 menu.3d@@(-> gry-steam + wyszukiwarka po nazwie)
 menu.4@@Epic Games
@@ -232,6 +232,8 @@ doctor.free@@Free space: {0} of {1}
 doctor.nodir@@Target directory {0} does not exist yet.
 doctor.ok@@All required tools are available.
 doctor.install@@Install the missing required tools listed above.
+doctor.gog_login@@logged in: {0}
+doctor.gog_noauth@@No GOG login (sign in through Heroic or gogdl auth)
 bg.no_tmux@@tmux is missing! Install it: sudo apt install tmux
 bg.started@@Started in the background in tmux session: {0}
 bg.preview@@Live preview: {0} (detach: Ctrl+B, then D)
@@ -255,17 +257,13 @@ archive.id@@Provide an Archive.org item identifier!
 archive.fetch@@Fetching Archive.org metadata for: {0}...
 archive.none@@No matching files found for '{0}'.
 archive.found@@Files found: {0} (~{1}). Downloading to: {2}
-gog.notool@@gogdl is missing!
+gog.notool@@gogdl is missing! Install Heroic (it bundles gogdl) or gogdl from GitHub.
+gog.noauth@@No GOG login found. Sign in through Heroic (GOG) or run: gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <CODE>
 gog.query@@Type part of the GOG game title (or Enter for the full list): 
-gog.mode@@What to download for game ID {0}?
-gog.mode1@@  1) Offline installer (setup_*.exe / .sh) [default]
-gog.mode2@@  2) Unpacked game files (ready folder)
-gog.choice@@Choice [1-2]: 
 gog.os@@OS [windows / linux] (Enter = windows): 
 gog.lang@@Language [pl / en] (Enter = pl): 
 gog.id@@Provide the GOG game ID!
-gog.files@@GOG: downloading unpacked game files ({0} | {1} | {2}) -> {3}
-gog.installer@@GOG: downloading offline installer ({0} | {1} | {2}) -> {3}
+gog.files@@GOG: downloading game files ({0} | {1} | {2}) -> {3}
 steam.notool@@steamcmd is missing!
 steam.query@@Type part of the Steam game title (or Enter for cached entries): 
 steam.id@@Provide the Steam AppID!
@@ -325,7 +323,7 @@ menu.title@@=== UNIVERSAL DOWNLOAD MANAGER (disk: {0}) ===
 menu.1@@Archive.org
 menu.1d@@(-> games-archive)
 menu.2@@GOG.com
-menu.2d@@(-> games-gog + search + installer/files)
+menu.2d@@(-> games-gog + search + game files)
 menu.3@@Steam
 menu.3d@@(-> games-steam + search by title)
 menu.4@@Epic Games
@@ -671,7 +669,7 @@ pakiet_dla() {
         yt-dlp) echo yt-dlp ;;
         notify-send) echo libnotify-bin ;;
         flock) echo util-linux ;;
-        gogdl) echo "gogdl (pipx install gogdl)" ;;
+        gogdl) echo "Heroic (zawiera gogdl) lub gogdl z GitHuba" ;;
         steamcmd) echo "steamcmd (repo Valve)" ;;
         legendary) echo "pipx install legendary-gl" ;;
         nile) echo "pipx install nile" ;;
@@ -679,11 +677,72 @@ pakiet_dla() {
     esac
 }
 
+# Znajduje binarkę gogdl: GOGDL_BIN z configu -> PATH -> Heroic (Flatpak/natywny).
+znajdz_gogdl() {
+    local kandydat
+    if [ -n "${GOGDL_BIN:-}" ] && [ -x "$GOGDL_BIN" ]; then
+        printf '%s\n' "$GOGDL_BIN"
+        return 0
+    fi
+    if command -v gogdl >/dev/null 2>&1; then
+        command -v gogdl
+        return 0
+    fi
+    local wzgledny="files/bin/heroic/resources/app.asar.unpacked/build/bin/x64/linux/gogdl"
+    if command -v flatpak >/dev/null 2>&1; then
+        local heroic_loc
+        heroic_loc=$(flatpak info --show-location com.heroicgameslauncher.hgl 2>/dev/null)
+        if [ -n "$heroic_loc" ] && [ -x "$heroic_loc/$wzgledny" ]; then
+            printf '%s\n' "$heroic_loc/$wzgledny"
+            return 0
+        fi
+    fi
+    local kandydaci=(
+        "$HOME/.local/share/flatpak/app/com.heroicgameslauncher.hgl/current/active/$wzgledny"
+        "/var/lib/flatpak/app/com.heroicgameslauncher.hgl/current/active/$wzgledny"
+        "/opt/Heroic/resources/app.asar.unpacked/build/bin/x64/linux/gogdl"
+        "/usr/lib/heroic/resources/app.asar.unpacked/build/bin/x64/linux/gogdl"
+    )
+    for kandydat in "${kandydaci[@]}"; do
+        if [ -x "$kandydat" ]; then
+            printf '%s\n' "$kandydat"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Znajduje plik logowania GOG: GOG_AUTH_FILE z configu -> UDM -> Heroic (natywny/Flatpak).
+znajdz_gog_auth() {
+    local kandydat
+    local kandydaci=(
+        "${GOG_AUTH_FILE:-}"
+        "$CONFIG_DIR/gog_auth.json"
+        "${XDG_CONFIG_HOME:-$HOME/.config}/heroic/gog_store/auth.json"
+        "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic/gog_store/auth.json"
+    )
+    for kandydat in "${kandydaci[@]}"; do
+        if [ -n "$kandydat" ] && [ -s "$kandydat" ]; then
+            printf '%s\n' "$kandydat"
+            return 0
+        fi
+    done
+    return 1
+}
+
 sprawdz_zaleznosci() {
     echo -e "${CYAN}$(t doctor.title)${NC}"
     echo ""
-    local narzedzie pakiet brak=0
+    local narzedzie pakiet brak=0 gogdl_sciezka="" gog_auth_sciezka=""
     for narzedzie in python3 tmux aria2c yt-dlp ffmpeg gogdl steamcmd legendary nile notify-send flock; do
+        if [ "$narzedzie" == "gogdl" ]; then
+            if gogdl_sciezka=$(znajdz_gogdl); then
+                printf "  ${GREEN}[OK]${NC}   %-12s %s\n" "gogdl" "$gogdl_sciezka"
+            else
+                printf "  ${YELLOW}[--]${NC}   %-12s %s %s\n" "gogdl" "$(t doctor.optional)" "$(pakiet_dla gogdl)"
+            fi
+            continue
+        fi
         pakiet=$(pakiet_dla "$narzedzie")
         if command -v "$narzedzie" >/dev/null 2>&1; then
             printf "  ${GREEN}[OK]${NC}   %-12s %s\n" "$narzedzie" "$(command -v "$narzedzie")"
@@ -699,6 +758,13 @@ sprawdz_zaleznosci() {
             esac
         fi
     done
+    if [ -n "$gogdl_sciezka" ]; then
+        if gog_auth_sciezka=$(znajdz_gog_auth); then
+            printf "  ${GREEN}[OK]${NC}   %-12s %s\n" "GOG login" "$(t doctor.gog_login "$gog_auth_sciezka")"
+        else
+            printf "  ${YELLOW}[--]${NC}   %-12s %s\n" "GOG login" "$(t doctor.gog_noauth)"
+        fi
+    fi
     echo ""
     if [ -d "$MOUNT_POINT" ]; then
         echo -e "  $(t doctor.target "${BOLD}$MOUNT_POINT${NC}")"
@@ -912,61 +978,140 @@ ARCH_PY
 # 2. GOG.COM (gogdl)
 # ==============================================================================
 wybierz_i_pobierz_gog() {
-    if ! command -v gogdl >/dev/null 2>&1; then
+    if ! znajdz_gogdl >/dev/null; then
         echo -e "${RED}[$(t msg.error)] $(t gog.notool)${NC}"
+        return 1
+    fi
+    local GOG_AUTH
+    if ! GOG_AUTH=$(znajdz_gog_auth); then
+        echo -e "${RED}[$(t msg.error)] $(t gog.noauth)${NC}"
         return 1
     fi
     read -rp "$(t gog.query)" G_QUERY
     local SELECTED_ID
-    SELECTED_ID=$(python3 - "$G_QUERY" << 'GOG_SEL_PY'
-import sys, os, json, subprocess, re
+    SELECTED_ID=$(python3 - "$G_QUERY" "$GOG_AUTH" << 'GOG_SEL_PY'
+import sys, os, json, time, unicodedata
+import urllib.request
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 EN = os.environ.get("POB_LANG") == "en"
 def T(pl, en):
     return en if EN else pl
 
-query = sys.argv[1].strip().lower()
+query = sys.argv[1].strip()
+auth_path = sys.argv[2]
 cache_path = os.path.expanduser("~/.cache/udm_gog_library.json")
 os.makedirs(os.path.dirname(cache_path), exist_ok=True)
 
+CLIENT_ID = "46899977096215655"
+CLIENT_SECRET = "9d85c43b1482497dbbce61f6e4aa173a433796eeae2ca8c5f6129f2dc4de46d9"
+UA = "gogdl/1.3.0 (Heroic Games Launcher)"
+
+def norm(text):
+    folded = unicodedata.normalize("NFKD", text or "")
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
+    folded = folded.casefold()
+    return folded.replace("ł", "l").replace("ø", "o").replace("đ", "d")
+
+def http_json(url, token=None, timeout=25):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+def load_token():
+    with open(auth_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    cred = data.get(CLIENT_ID)
+    if not cred:
+        return None
+    try:
+        expired = time.time() >= float(cred.get("loginTime", 0)) + float(cred.get("expires_in", 0)) - 60
+    except (TypeError, ValueError):
+        expired = True
+    if expired:
+        refresh = cred.get("refresh_token")
+        if not refresh:
+            return None
+        url = ("https://auth.gog.com/token?client_id=%s&client_secret=%s"
+               "&grant_type=refresh_token&refresh_token=%s"
+               % (CLIENT_ID, CLIENT_SECRET, refresh))
+        try:
+            fresh = http_json(url)
+            fresh["loginTime"] = time.time()
+            data[CLIENT_ID] = fresh
+            with open(auth_path, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            cred = fresh
+        except Exception:
+            return None
+    return cred.get("access_token")
+
+def fetch_library(token):
+    owned_data = http_json("https://embed.gog.com/user/data/games", token)
+    owned = set(str(x) for x in owned_data.get("owned", []))
+    games = []
+    page = 1
+    while page <= 50:
+        url = "https://embed.gog.com/account/getFilteredProducts?mediaType=1&page=%d" % page
+        data = http_json(url, token)
+        for product in data.get("products", []):
+            pid = str(product.get("id", "")).strip()
+            title = (product.get("title") or "").strip()
+            if not pid or not title:
+                continue
+            if owned and pid not in owned:
+                continue
+            games.append({"id": pid, "title": title})
+        total_pages = int(data.get("totalPages") or 1)
+        if page >= total_pages:
+            break
+        page += 1
+    return games
+
 games = []
 try:
-    out = subprocess.check_output(["gogdl", "library", "list"], text=True, stderr=subprocess.STDOUT)
-    for line in out.splitlines():
-        m = re.match(r"^\s*(\d+)\s*[-:|]\s*(.+)$", line)
-        if not m:
-            m = re.match(r"^(.+?)\s*\((\d+)\)\s*$", line)
-            if m:
-                games.append({"id": m.group(2).strip(), "title": m.group(1).strip()})
-        else:
-            games.append({"id": m.group(1).strip(), "title": m.group(2).strip()})
-except Exception:
-    pass
-
-if not games and os.path.exists(cache_path):
-    try:
-        with open(cache_path, "r", encoding="utf-8") as f:
-            games = json.load(f)
-    except Exception:
-        pass
-elif games:
+    token = load_token()
+    if not token:
+        raise RuntimeError("no token")
+    fetched = fetch_library(token)
+    if not fetched:
+        raise RuntimeError("empty library")
+    games = fetched
     try:
         with open(cache_path, "w", encoding="utf-8") as f:
             json.dump(games, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
+except Exception:
+    games = []
+    if os.path.exists(cache_path):
+        try:
+            with open(cache_path, "r", encoding="utf-8") as f:
+                games = json.load(f)
+        except Exception:
+            games = []
 
 if not games:
-    print(T("Nie udało się pobrać listy z GOG (sprawdź 'gogdl auth') ani znaleźć cache.", "Could not fetch the GOG list (check 'gogdl auth') or find a cache."), file=sys.stderr)
+    print(T("Nie udało się pobrać listy z GOG (sprawdź logowanie i połączenie).",
+            "Could not fetch the GOG list (check your login and connection)."), file=sys.stderr)
     sys.exit(1)
 
+q = norm(query)
 filtered = sorted(
-    [g for g in games if not query or query in g["title"].lower() or query in g["id"]],
-    key=lambda x: x["title"].lower()
+    [g for g in games if not q or q in norm(g["title"]) or q in norm(g["id"])],
+    key=lambda g: norm(g["title"])
 )
 
 if not filtered:
-    print(T(f"Nie znaleziono na koncie GOG gier pasujących do: '{query}'.", f"No GOG games on your account match: '{query}'."), file=sys.stderr)
+    print(T(f"Nie znaleziono na koncie GOG gier pasujących do: '{query}'.",
+            f"No GOG games on your account match: '{query}'."), file=sys.stderr)
     sys.exit(1)
 
 print("", file=sys.stderr)
@@ -993,48 +1138,44 @@ GOG_SEL_PY
 )
     [ -z "$SELECTED_ID" ] && return 0
 
-    echo -e "${CYAN}$(t gog.mode "$SELECTED_ID")${NC}"
-    echo "$(t gog.mode1)"
-    echo "$(t gog.mode2)"
-    read -rp "$(t gog.choice)" G_MODE_OPT
-    local G_MODE="instalka"
-    [ "$G_MODE_OPT" == "2" ] && G_MODE="pliki"
-
     read -rp "$(t gog.os)" G_OS
     G_OS="${G_OS:-windows}"
     read -rp "$(t gog.lang)" G_LANG
     G_LANG="${G_LANG:-pl}"
 
     if pytaj_o_tlo; then
-        uruchom_w_tle gog "$SELECTED_ID" "$G_MODE" "$G_OS" "$G_LANG"
+        uruchom_w_tle gog "$SELECTED_ID" "$G_OS" "$G_LANG"
     else
-        wykonaj_gog "$SELECTED_ID" "$G_MODE" "$G_OS" "$G_LANG"
+        wykonaj_gog "$SELECTED_ID" "$G_OS" "$G_LANG"
     fi
 }
 
 wykonaj_gog() {
     local GAME_ID="$1"
-    local MODE="${2:-instalka}"
-    local OS="${3:-windows}"
-    local GOG_LANG="${4:-pl}"
+    local OS="${2:-windows}"
+    local GOG_LANG="${3:-pl}"
     if [ -z "$GAME_ID" ]; then
         echo -e "${RED}[$(t msg.error)] $(t gog.id)${NC}"
+        return 1
+    fi
+    local GOGDL_BIN GOG_AUTH
+    if ! GOGDL_BIN=$(znajdz_gogdl); then
+        echo -e "${RED}[$(t msg.error)] $(t gog.notool)${NC}"
+        return 1
+    fi
+    if ! GOG_AUTH=$(znajdz_gog_auth); then
+        echo -e "${RED}[$(t msg.error)] $(t gog.noauth)${NC}"
         return 1
     fi
     sprawdz_dysk
     sprawdz_miejsce || return 1
     mkdir -p "$DIR_GOG"
 
+    echo -e "${GREEN}$(t gog.files "$GAME_ID" "$OS" "$GOG_LANG" "$DIR_GOG")${NC}"
     local WYNIK
-    if [ "$MODE" == "pliki" ]; then
-        echo -e "${GREEN}$(t gog.files "$GAME_ID" "$OS" "$GOG_LANG" "$DIR_GOG")${NC}"
-        z_lockiem "$DIR_GOG/$GAME_ID" gogdl download "$GAME_ID" --os "$OS" --lang "$GOG_LANG" --path "$DIR_GOG"
-        WYNIK=$?
-    else
-        echo -e "${GREEN}$(t gog.installer "$GAME_ID" "$OS" "$GOG_LANG" "$DIR_GOG")${NC}"
-        z_lockiem "$DIR_GOG/$GAME_ID" gogdl installer "$GAME_ID" --os "$OS" --lang "$GOG_LANG" --path "$DIR_GOG"
-        WYNIK=$?
-    fi
+    z_lockiem "$DIR_GOG/$GAME_ID" "$GOGDL_BIN" --auth-config-path "$GOG_AUTH" \
+        download "$GAME_ID" --platform "$OS" --lang "$GOG_LANG" --path "$DIR_GOG"
+    WYNIK=$?
 
     if [ "$WYNIK" -eq 0 ]; then
         powiadom "GOG: $(t notify.ok)" "$GAME_ID ($OS/$GOG_LANG)" ok
@@ -1551,7 +1692,7 @@ pokaz_pomoc() {
     echo -e "${BOLD}$(t help.title)${NC}"
     printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA" "$(t help.menu)"
     printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA archive <ID> [filtr] [--bg]" "$(t help.archive)"
-    printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA gog [ID] [instalka|pliki]" "$(t help.gog)"
+    printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA gog [ID] [system] [język]" "$(t help.gog)"
     printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA steam [AppID] [--bg]" "$(t help.steam)"
     printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA epic [AppName] [--bg]" "$(t help.epic)"
     printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA amazon [GameID] [--bg]" "$(t help.amazon)"
@@ -1567,7 +1708,7 @@ pokaz_pomoc() {
     printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA config" "$(t help.config "$CONFIG_FILE")"
     printf "  ${GREEN}%-48s${NC} -> %s\n" "$NAZWA jezyk [pl|en]" "$(t help.lang)"
     echo ""
-    echo -e "${BOLD}$(t help.keys "MOUNT_POINT, MIN_FREE_GB, DOMYSLNIE_BG (t/n), YT_QUALITY, ARIA_CONN, STEAM_USER, JEZYK")${NC}"
+    echo -e "${BOLD}$(t help.keys "MOUNT_POINT, MIN_FREE_GB, DOMYSLNIE_BG (t/n), YT_QUALITY, ARIA_CONN, STEAM_USER, JEZYK, GOGDL_BIN, GOG_AUTH_FILE")${NC}"
 }
 
 # ==============================================================================
@@ -1602,7 +1743,14 @@ if [ $# -gt 0 ]; then
             if [ -z "${ARGS[1]}" ]; then
                 wybierz_i_pobierz_gog
             else
-                wykonaj_gog "${ARGS[1]}" "${ARGS[2]}" "${ARGS[3]}" "${ARGS[4]}"
+                # Zgodność ze starym CLI: "gog <ID> pliki|instalka [system] [język]"
+                GOG_ARG_OS="${ARGS[2]}"
+                GOG_ARG_LANG="${ARGS[3]}"
+                if [ "$GOG_ARG_OS" == "pliki" ] || [ "$GOG_ARG_OS" == "instalka" ]; then
+                    GOG_ARG_OS="${ARGS[3]}"
+                    GOG_ARG_LANG="${ARGS[4]}"
+                fi
+                wykonaj_gog "${ARGS[1]}" "$GOG_ARG_OS" "$GOG_ARG_LANG"
             fi
             ;;
         steam)

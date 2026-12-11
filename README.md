@@ -20,7 +20,7 @@
 ### Możliwości
 
 - **Archive.org** — pobieranie całych kolekcji przez `aria2c`, filtr nazw plików, szacowanie rozmiaru i kontrola wolnego miejsca.
-- **GOG.com** — wyszukiwanie w bibliotece konta (`gogdl`), instalator offline albo rozpakowane pliki, wybór systemu i języka.
+- **GOG.com** — wyszukiwanie w bibliotece konta (`gogdl`), pobieranie rozpakowanych plików gry (gotowy folder), wybór systemu i języka.
 - **Steam** — wyszukiwanie po tytule w sklepie lub bezpośrednio po AppID, pobieranie przez `steamcmd`.
 - **Epic Games** — lista gier z konta (`legendary`) i instalacja.
 - **Amazon Games** — lista gier z konta (`nile`) i instalacja.
@@ -40,7 +40,7 @@
 | `aria2c` | **tak** | Archive.org, linki, torrenty |
 | `yt-dlp` | opcjonalnie | wideo i MP3 |
 | `ffmpeg` | opcjonalnie | scalanie strumieni i konwersja audio |
-| `gogdl` | opcjonalnie | GOG |
+| `gogdl` | opcjonalnie | GOG (jest w Heroic, wykrywany automatycznie) |
 | `steamcmd` | opcjonalnie | Steam |
 | `legendary` | opcjonalnie | Epic Games |
 | `nile` | opcjonalnie | Amazon Games |
@@ -60,9 +60,14 @@ Narzędzia dodatkowe (zalecany `pipx`):
 sudo apt install pipx
 pipx ensurepath
 pipx install yt-dlp
-pipx install gogdl
 pipx install legendary-gl
 pipx install nile
+```
+
+**GOG:** `gogdl` jest częścią Heroic — UDM wykrywa go automatycznie (Flatpak i instalacja natywna), razem z plikiem logowania. Osobna instalacja (wymaga `gcc` i `python3-dev`):
+
+```bash
+pipx install "git+https://github.com/Heroic-Games-Launcher/heroic-gogdl.git"
 ```
 
 Steam:
@@ -77,7 +82,7 @@ sudo apt install steamcmd
 
 | Serwis | Komenda |
 |---|---|
-| GOG | `gogdl auth` |
+| GOG | zaloguj się w Heroic (GOG) — UDM użyje tego logowania; alternatywnie `gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <KOD>` |
 | Epic Games | `legendary auth` |
 | Amazon Games | `nile auth --login` |
 | Steam | login podajesz przy pierwszym pobieraniu (można zapisać w configu) |
@@ -113,7 +118,7 @@ Przykłady CLI:
 ./UDM.sh archive nasa                 # cała kolekcja z Archive.org
 ./UDM.sh archive nasa readme          # tylko pliki z "readme" w nazwie
 ./UDM.sh gog                          # wyszukiwarka biblioteki GOG
-./UDM.sh gog 1234567890 pliki         # rozpakowane pliki gry
+./UDM.sh gog 1234567890 windows pl   # rozpakowane pliki gry (system, język)
 ./UDM.sh steam 440 --bg               # Steam AppID w tle (tmux)
 ./UDM.sh epic                         # lista gier z konta Epic
 ./UDM.sh amazon                       # lista gier z konta Amazon
@@ -165,6 +170,8 @@ Plik `~/.config/udm/config.env` (edytuj przez `./UDM.sh config`):
 | `YT_QUALITY` | `best` | `best`, `1080`, `720`, `480`, `360` |
 | `ARIA_CONN` | `16` | liczba połączeń aria2c |
 | `STEAM_USER` | — | zapamiętany login Steam |
+| `GOGDL_BIN` | — | ścieżka do gogdl (nadpisuje auto-wykrywanie) |
+| `GOG_AUTH_FILE` | — | plik logowania GOG (nadpisuje auto-wykrywanie) |
 | `JEZYK` | `pl` | język interfejsu: `pl` / `en` |
 
 ### Język
@@ -191,7 +198,7 @@ W menu wystarczy `j`. Wybór zapisuje się w konfiguracji.
 ### Features
 
 - **Archive.org** — download whole collections via `aria2c`, filter file names, estimate size and check free space.
-- **GOG.com** — search your account library (`gogdl`), offline installer or unpacked game files, choose OS and language.
+- **GOG.com** — search your account library (`gogdl`), download unpacked game files (ready folder), choose OS and language.
 - **Steam** — search the store by title or use an AppID directly, download with `steamcmd`.
 - **Epic Games** — list games on your account (`legendary`) and install.
 - **Amazon Games** — list games on your account (`nile`) and install.
@@ -211,7 +218,7 @@ W menu wystarczy `j`. Wybór zapisuje się w konfiguracji.
 | `aria2c` | **yes** | Archive.org, links, torrents |
 | `yt-dlp` | optional | video and MP3 |
 | `ffmpeg` | optional | stream merging and audio conversion |
-| `gogdl` | optional | GOG |
+| `gogdl` | optional | GOG (bundled with Heroic, detected automatically) |
 | `steamcmd` | optional | Steam |
 | `legendary` | optional | Epic Games |
 | `nile` | optional | Amazon Games |
@@ -231,9 +238,14 @@ Extra tools (recommended `pipx`):
 sudo apt install pipx
 pipx ensurepath
 pipx install yt-dlp
-pipx install gogdl
 pipx install legendary-gl
 pipx install nile
+```
+
+**GOG:** `gogdl` ships with Heroic — UDM detects it automatically (Flatpak and native installs), along with the login file. Standalone install (needs `gcc` and `python3-dev`):
+
+```bash
+pipx install "git+https://github.com/Heroic-Games-Launcher/heroic-gogdl.git"
 ```
 
 Steam:
@@ -248,7 +260,7 @@ sudo apt install steamcmd
 
 | Service | Command |
 |---|---|
-| GOG | `gogdl auth` |
+| GOG | sign in through Heroic (GOG) — UDM will use that login; alternatively `gogdl --auth-config-path ~/.config/udm/gog_auth.json auth --code <CODE>` |
 | Epic Games | `legendary auth` |
 | Amazon Games | `nile auth --login` |
 | Steam | you are asked at the first download (can be saved in config) |
@@ -284,7 +296,7 @@ CLI examples:
 ./UDM.sh archive nasa                 # whole Archive.org collection
 ./UDM.sh archive nasa readme          # only files with "readme" in the name
 ./UDM.sh gog                          # GOG library search
-./UDM.sh gog 1234567890 pliki         # unpacked game files
+./UDM.sh gog 1234567890 windows pl   # unpacked game files (OS, language)
 ./UDM.sh steam 440 --bg               # Steam AppID in the background (tmux)
 ./UDM.sh epic                         # Epic account game list
 ./UDM.sh amazon                       # Amazon account game list
@@ -336,6 +348,8 @@ File `~/.config/udm/config.env` (edit with `./UDM.sh config`):
 | `YT_QUALITY` | `best` | `best`, `1080`, `720`, `480`, `360` |
 | `ARIA_CONN` | `16` | aria2c connection count |
 | `STEAM_USER` | — | remembered Steam login |
+| `GOGDL_BIN` | — | path to gogdl (overrides auto-detection) |
+| `GOG_AUTH_FILE` | — | GOG login file (overrides auto-detection) |
 | `JEZYK` | `pl` | interface language: `pl` / `en` |
 
 ### Language
